@@ -5,6 +5,7 @@ A PWM controller for an electric water pump like Davies-Craig EWP-80.
 Features:
 - Reads water and oil temparatures and RPM from the CAN Bus.
 - Reads an oil pressure sensor signal.
+- Broadcasts the oil pressure on the CAN Bus (Ansix Auto GR86 kit frame format, off by default).
 - Sends PWM signal to a motor driver, MD10C.
 - Has an emergency switch to drive 100% PWM signal.
 

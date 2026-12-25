@@ -85,6 +85,16 @@ const int BeatsPerSecond = 1000 / MonitorInterval;
 const unsigned long CanIdTemps = 0x360; // byte 2 oil, byte 3 coolant
 const unsigned long CanIdRpm = 0x140;   // bytes 2-3 RPM (14 bits)
 const int CanTempOffset = 40;           // °C = raw - 40
+// Oil pressure broadcast in the frame format of the Ansix Auto oil pressure CAN kit for the
+// GR86/BRZ (ZN8/ZD8), so loggers such as RaceChrono can reuse that channel setup:
+// ID 0x171, DLC 8, byte 7 = psi (x1, 0-255), other bytes 0.
+// The early GT86 (ZN6) uses different factory IDs than the GR86 (here RPM 0x140, temps 0x360),
+// so make sure 0x171 is unused on this car (DEBUG2 bus dump) and change CanIdOPTx if it is not.
+const bool OPCanTxEnabled = false; // enable after checking CanIdOPTx on the car
+const unsigned long CanIdOPTx = 0x171;
+const unsigned char OPCanTxLen = 8;
+const int OPCanTxByte = 7;
+const unsigned long OPCanTxMs = 100;    // 10 Hz
 const int RpmWindow = 8; // engine stopped when this many consecutive RPM packets are 0
 // duty steps and temperature thresholds: pump_control.h
 // lcd row 0
@@ -202,6 +212,9 @@ unsigned long OPRunningSince = 0;
 unsigned long OPLowSince = 0;
 unsigned long OPOkSince = 0;
 unsigned long BuzzerUntil = 0;
+int OPPsiTx = -1;                // latest psi for the CAN broadcast, -1 = none / sensor fault
+unsigned long LastOPTxMs = 0;
+unsigned int OPCanTxFailCount = 0;
 
 volatile bool Tick = false; // set every MonitorInterval by MsTimer2
 
@@ -209,6 +222,9 @@ volatile bool Tick = false; // set every MonitorInterval by MsTimer2
 // on failure the bus is flagged and CheckCount() schedules another reset.
 bool SetMaskFilt()
 {
+#ifdef DEBUG2
+  return true; // receive every ID so the dump shows the whole bus (e.g. to check CanIdOPTx is free)
+#endif
   struct Reg { bool mask; unsigned char num; unsigned long id; };
   const Reg regs[] = {
     {true, 0, CanIdTemps}, {true, 1, CanIdRpm},
@@ -361,6 +377,7 @@ void loop()
 {
   taskCanRecv();
   SampleOilPressure();
+  SendOilPressureCan();
   if (Tick)
   {
     Tick = false;
@@ -557,6 +574,30 @@ void SampleOilPressure()
   }
   CheckOilPressure(now, sensorOk, sampleOk, psi, rpmValid);
   UpdateBuzzer(now);
+
+  // out-of-range median samples keep the previous value, like the DIP/LOSS checks
+  if (!sensorOk) { OPPsiTx = -1; }
+  else if (sampleOk) { OPPsiTx = psi; }
+}
+
+// Broadcasts the oil pressure every OPCanTxMs (frame format: CanIdOPTx).
+// Nothing is sent while the CAN bus is down (the MCP2515 may be uninitialized) or the sensor
+// is faulty: a missing frame is better than a false 0 psi in the logger.
+void SendOilPressureCan()
+{
+  if (!OPCanTxEnabled) { return; }
+  unsigned long now = millis();
+  if (now - LastOPTxMs < OPCanTxMs) { return; }
+  LastOPTxMs = now;
+  if (IsCANBusError || OPPsiTx < 0) { return; }
+
+  unsigned char buf[OPCanTxLen] = {0};
+  buf[OPCanTxByte] = (OPPsiTx > 255) ? 255 : (unsigned char)OPPsiTx;
+  if (CAN_OK != CAN.sendMsgBuf(CanIdOPTx, 0, OPCanTxLen, buf))
+  {
+    OPCanTxFailCount++;
+    DBG2("OP tx fail "); DBG2LN(OPCanTxFailCount);
+  }
 }
 
 void AddToOPLog(int rpm, int psi)
