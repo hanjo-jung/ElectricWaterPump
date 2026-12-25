@@ -198,9 +198,22 @@ D8 ──[1kΩ]──┬────────── B
 
 ### GT86 전기형(ZN6)에서의 주의
 
-- GR86과 GT86은 순정 CAN ID 체계가 다르다. 이 프로젝트가 수신하는 ID도 GT86 기준이다(RPM `0x140`, 수온·유온 `0x360`).
-- 그래서 GR86 키트의 `0x171`이 GT86 순정 버스에서 비어 있다는 보장은 없다. 다른 ECU가 같은 ID를 쓰면 프레임이 충돌한다. 그래서 `OPCanTxEnabled`의 기본값은 `false`이고, 실차에서 확인한 뒤 켠다.
-- 확인 방법: `DEBUG2`로 빌드하면 `SetMaskFilt()`가 마스크/필터를 걸지 않아 버스의 모든 ID가 시리얼로 덤프된다. 시동 상태에서 `171`이 보이지 않는지 확인한다.
+- GR86과 GT86은 순정 CAN ID 체계가 다르다. 이 프로젝트가 수신하는 ID는 GT86 기준이다.
+  - GT86: RPM `0x140`, 수온·유온 `0x360`.
+  - GR86: RPM `0x40`, 유온 `0x345`.
+- 공개 자료상 `0x171`은 GT86 전기형에서 쓰이지 않는다.
+
+| 출처 | 확인 내용 |
+|---|---|
+| [timurrrr/ft86 `can_bus/gen1.md`](https://github.com/timurrrr/ft86/blob/main/can_bus/gen1.md) | 전기형 공회전 10초 동안의 ID 목록 36개에 `0x171` 없음 |
+| [wiretap/brz_cangateway](https://github.com/wiretap/brz_cangateway/blob/master/cangateway.ino) | ECU ROM에서 추출한 ID 목록에 `0x171` 없음 |
+| [timurrrr/ft86 `can_bus/gen2.md`](https://github.com/timurrrr/ft86/blob/main/can_bus/gen2.md) | GR86 공회전 ID 목록에도 `0x171` 없음(Ansix가 빈 ID를 고른 것으로 보임) |
+| [RaceChronoDiyBleDevice `can_db/ft86.md`](https://github.com/timurrrr/RaceChronoDiyBleDevice/blob/master/can_db/ft86.md) | 수신 ID `0x140`(RPM `bitsToUIntLe(raw,16,14)`), `0x360`(유온 `C-40`, 수온 `D-40`)이 코드와 일치 |
+
+- GT86 전기형 ID 목록(gen1.md): `0x18, 0xD0–0xD4, 0x140–0x142, 0x144, 0x152, 0x156, 0x280, 0x282, 0x284, 0x360, 0x361, 0x370, 0x372, 0x374, 0x375, 0x37A, 0x3D1, 0x440, 0x442, 0x44D, 0x46C, 0x4C1, 0x4C3, 0x4C6, 0x4C8, 0x4DC, 0x4DD, 0x63B, 0x6E1, 0x6E2`.
+- 한계: 이 목록은 OBD 6/14번 핀 버스에서 공회전 중에 잡은 것이다. 주행 중, 진단기 연결 중, 옵션 장비가 있을 때만 나오는 ID는 빠졌을 수 있다. 그래서 `OPCanTxEnabled`의 기본값은 `false`이고, 실차에서 확인한 뒤 켠다.
+- brz_cangateway의 `0x144` 주석("OilTemp, CoolantTemp")은 틀렸다. 수온·유온은 `0x360`이다.
+- 확인 방법: `DEBUG2`로 빌드하면 `SetMaskFilt()`가 마스크/필터를 걸지 않아 버스의 모든 ID가 시리얼로 덤프된다. 공회전뿐 아니라 주행 중에도 `171`이 보이지 않는지 확인한다.
 - 충돌하면 `CanIdOPTx`만 바꾸고 로거 채널의 ID도 같이 바꾼다.
 
 | 상수 | 값 | 의미 |

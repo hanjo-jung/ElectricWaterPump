@@ -34,4 +34,5 @@ Reference links:
 - https://www.ft86club.com/forums/showthread.php?t=90692
 - https://github.com/wiretap/brz_cangateway/blob/master/cangateway.ino
 - https://github.com/timurrrr/RaceChronoDiyBleDevice
+- https://github.com/timurrrr/ft86/blob/main/can_bus/gen1.md (GT86/BRZ gen1 CAN IDs)
 - https://github.com/iDoka/awesome-automotive-can-id
